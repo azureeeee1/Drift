@@ -1,0 +1,24 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          unzip -o driftframe.zip
+          cd driftframe
+          # Stay on Xcode 26: the UI library lacks the scene support Xcode 27 builds require
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          rustup target add aarch64-apple-ios
+          IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build --release --target aarch64-apple-ios
+          APP=Payload/Driftframe.app
+          mkdir -p $APP
+          cp target/aarch64-apple-ios/release/driftframe Info.plist $APP/
+          codesign -s - --force $APP
+          zip -qr ../Driftframe.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Driftframe-ipa
+          path: Driftframe.ipa
